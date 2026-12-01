@@ -114,10 +114,14 @@ input[type=text],textarea{width:100%;min-height:46px;font-size:16px;padding:10px
 <main class="wrap">
   <section class="view" id="v-cook">
     <h1>What’s on your counter?</h1>
-    <p class="lead">Take a photo of your ingredients. You’ll get an easy recipe with illustrated steps, timers, and sauces made from what’s in your cupboard.</p>
+    <p class="lead">Snap a photo of your ingredients, type them in, or both. You’ll get an easy recipe with illustrated steps, timers, and sauces made from what’s in your cupboard.</p>
     <div id="pick">
       <div class="board" id="board" role="button" tabindex="0" aria-label="Take or choose a photo of ingredients"></div>
       <input type="file" id="file" accept="image/*" capture="environment" hidden>
+      <button class="ghost" id="rmPhoto" hidden style="margin-top:10px">Remove photo</button>
+      <div style="margin-top:18px"><label class="f" for="ingIn">Type your ingredients <span style="font-weight:400;color:var(--mut)">— on their own or with a photo</span></label>
+      <form class="add" id="ingForm"><input type="text" id="ingIn" placeholder="e.g. chicken, rice, broccoli" autocomplete="off"><button class="btn">Add</button></form>
+      <div class="chips" id="ingChips"></div></div>
       <div class="opts">
         <div><label class="f">Servings</label><div class="step"><button id="sMinus" aria-label="Fewer servings">−</button><output id="serv">2</output><button id="sPlus" aria-label="More servings">+</button></div></div>
         <div><label class="f" for="notes">Anything else? (optional)</label><input type="text" id="notes" placeholder="e.g. no pork, I also have rice, under 30 minutes"></div>
@@ -156,7 +160,7 @@ input[type=text],textarea{width:100%;min-height:46px;font-size:16px;padding:10px
 const $=s=>document.querySelector(s);
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const DEFAULT_CUP=['Soy sauce','Dark soy sauce','Oyster sauce','Ketchup','Mayonnaise','Chilli sauce','Sesame oil','Honey','Vinegar','Mustard','Lemon or lime juice','Garlic','Butter','Sriracha'];
-const S={servings:2,photoBlob:null,photoUrl:'',recipe:null,savedId:null,dish:'',saved:[],cup:DEFAULT_CUP.slice(),done:new Set()};
+const S={typed:[],servings:2,photoBlob:null,photoUrl:'',recipe:null,savedId:null,dish:'',saved:[],cup:DEFAULT_CUP.slice(),done:new Set()};
 let db=null,col=null,sample=null;
 
 /* ---------- illustrations ---------- */
@@ -190,8 +194,13 @@ document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>show(b.datase
 function drawBoard(){
   const b=$('#board');
   b.innerHTML=S.photoUrl?`<img class="ph" src="${S.photoUrl}" alt="Your ingredients"><span class="cta">Retake photo</span>`:`${boardArt}<span class="cta">Take a photo</span>`;
-  $('#pick').classList.toggle('has',!!S.photoUrl);$('#go').disabled=!S.photoUrl;
+  $('#pick').classList.toggle('has',!!S.photoUrl);$('#rmPhoto').hidden=!S.photoUrl;updGo();
 }
+function updGo(){$('#go').disabled=!S.photoUrl&&!S.typed.length}
+function renderTyped(){$('#ingChips').innerHTML=S.typed.map((c,i)=>`<span class="chip">${esc(c)}<button type="button" data-ri="${i}" aria-label="Remove ${esc(c)}">×</button></span>`).join('');updGo()}
+$('#ingForm').onsubmit=e=>{e.preventDefault();for(const v of $('#ingIn').value.split(/[,;\n]+/).map(x=>x.trim()).filter(Boolean))if(!S.typed.some(c=>c.toLowerCase()===v.toLowerCase()))S.typed.push(v.slice(0,50));$('#ingIn').value='';renderTyped()};
+$('#ingChips').onclick=e=>{const b=e.target.closest('[data-ri]');if(b){S.typed.splice(+b.dataset.ri,1);renderTyped()}};
+$('#rmPhoto').onclick=()=>{S.photoUrl='';S.photoBlob=null;drawBoard()};
 $('#board').onclick=()=>$('#file').click();
 $('#board').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();$('#file').click()}};
 $('#file').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const big=await shrink(f,1100,.82);S.photoBlob=big.blob;S.photoUrl=(await shrink(f,640,.72)).url;$('#cookMsg').innerHTML=''}catch{$('#cookMsg').innerHTML='<div class="err">That photo couldn’t be opened. Try a JPG or PNG.</div>'}drawBoard();e.target.value=''};
@@ -202,28 +211,30 @@ function shrink(file,max,q){return new Promise((res,rej)=>{const u=URL.createObj
 
 /* ---------- ask Claude ---------- */
 const ACTIONS=Object.keys(SC);
-function prompt(){return `You are a friendly home-cooking coach. Look at the photo of ingredients. Identify the food items you can see, then create ONE realistic, easy home recipe that mainly uses them. Assume the cook has salt, pepper, cooking oil, sugar and water.
+function prompt(){return `You are a friendly home-cooking coach. ${S.photoBlob?`Look at the photo of ingredients and identify the food items you can see.${S.typed.length?` The cook also has: ${S.typed.join(', ')}.`:''}`:`The cook has these ingredients: ${S.typed.join(', ')}.`} Create ONE realistic, easy home recipe that mainly uses them. Assume the cook has salt, pepper, cooking oil, sugar and water.
 Servings: ${S.servings}.
 Cook's notes: ${$('#notes').value.trim()||'none'}.
 The cook's cupboard condiments: ${S.cup.join(', ')}.
 Suggest 3 easy sauces or dips that go with the dish, made ONLY from those cupboard condiments plus salt, pepper, sugar and water.
 Reply with ONLY a JSON object, no other text, in exactly this shape:
-{"title":"dish name","summary":"one appetising sentence","seen":["ingredient you spotted"],"servings":${S.servings},"prepMinutes":10,"cookMinutes":20,"difficulty":"Easy",
+{"title":"dish name","summary":"one appetising sentence","seen":["main ingredient you used from the photo or list"],"servings":${S.servings},"prepMinutes":10,"cookMinutes":20,"difficulty":"Easy",
 "ingredients":[{"qty":"2 tbsp","item":"soy sauce"}],
 "steps":[{"title":"short imperative title","text":"1-3 plain sentences with sizes, heat level and how to tell it's done","action":"one of ${ACTIONS.join('|')}","minutes":0,"video":"short YouTube search phrase for the technique in this step"}],
 "sauces":[{"name":"","pairs":"why it suits the dish","ingredients":["1 tbsp soy sauce"],"method":"1-2 sentences"}],
 "tip":"one helpful tip"}
-Use 5-9 steps. "minutes" is how long to set a timer when the step involves waiting, cooking, resting or marinating; otherwise 0. If no food is visible, reply {"error":"short friendly explanation"}.`}
+Use 5-9 steps. "minutes" is how long to set a timer when the step involves waiting, cooking, resting or marinating; otherwise 0. If no usable food is in the photo or list, reply {"error":"short friendly explanation"}.`}
 
 const MSGS=['Looking at your ingredients…','Thinking up something tasty…','Writing the steps…','Raiding your cupboard for sauces…','Plating up…'];
 $('#go').onclick=async()=>{
+  {const v=$('#ingIn').value.trim();if(v)$('#ingForm').requestSubmit()}
+  if(!S.photoBlob&&!S.typed.length)return;
   if(!sample){$('#cookMsg').innerHTML='<div class="err">Recipe making isn’t available in this view. Open the page on claude.ai while signed in.</div>';return}
   $('#pick').hidden=true;const bz=$('#busy');bz.hidden=false;let i=0;
   bz.innerHTML=`${art('simmer')}<h2 id="bzT">${MSGS[0]}</h2><p class="note">This usually takes 20–40 seconds.</p>`;
   const iv=setInterval(()=>{i=Math.min(i+1,MSGS.length-1);const t=$('#bzT');if(t)t.textContent=MSGS[i]},6000);
   try{
     const lim=sample.limits?await sample.limits().catch(()=>null):null;
-    const opts={modelTier:'default'};if(!lim||lim.images)opts.images=[S.photoBlob];
+    const opts={modelTier:'default'};if(S.photoBlob&&(!lim||lim.images))opts.images=[S.photoBlob];
     const out=await sample(prompt(),opts);
     const t=out.text||'',a=t.indexOf('{'),z=t.lastIndexOf('}');
     const r=JSON.parse(t.slice(a,z+1));
@@ -252,7 +263,7 @@ function renderRecipe(){
   v.innerHTML=`<div class="hero">${pic?`<img src="${pic}" alt="${esc(r.title)}">`:`<div class="sc"><div class="art">${art('plate')}</div></div>`}
   <div><h1>${esc(r.title)}</h1><p class="lead">${esc(r.summary)}</p>
   <div class="meta"><span class="pill">${esc(r.diff)}</span><span class="pill">Serves ${r.servings}</span>${r.prep?`<span class="pill">Prep ${r.prep} min</span>`:''}${r.cook?`<span class="pill">Cook ${r.cook} min</span>`:''}</div>
-  ${r.seen.length?`<div class="note">Spotted in your photo</div><div class="meta">${r.seen.map(x=>`<span class="pill seen">${esc(x)}</span>`).join('')}</div>`:''}
+  ${r.seen.length?`<div class="note">From your ingredients</div><div class="meta">${r.seen.map(x=>`<span class="pill seen">${esc(x)}</span>`).join('')}</div>`:''}
   <div class="acts"><button class="btn" id="saveBtn">${S.savedId?'Saved ✓':'Save recipe'}</button><button class="btn alt" id="dishBtn">${S.dish?'Change dish photo':'Add photo of my dish'}</button><button class="btn alt" id="newBtn">New recipe</button></div>
   <input type="file" id="dishFile" accept="image/*" capture="environment" hidden><div id="saveMsg"></div></div></div>
   <div class="sec"><h2>Ingredients</h2><ul class="ings">${r.ingredients.map((x,i)=>`<li><label><input type="checkbox" id="ing${i}"><span><b>${esc(x.qty)}</b> ${esc(x.item)}</span></label></li>`).join('')}</ul></div>
