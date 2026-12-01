@@ -1,0 +1,45 @@
+name: Build Snap & Cook APK
+
+on:
+  push:
+    branches: [main, snap-cook-android]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.14.3'
+
+      - name: Build APK
+        run: gradle :app:assembleDebug --no-daemon
+
+      - name: Rename APK
+        run: cp app/build/outputs/apk/debug/app-debug.apk SnapCook.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: SnapCook-apk
+          path: SnapCook.apk
+
+      - name: Publish download link (GitHub Release)
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: snapcook-v1.0.${{ github.run_number }}
+          name: Snap & Cook ${{ github.run_number }}
+          target_commitish: ${{ github.sha }}
+          make_latest: true
+          body: Download SnapCook.apk below and open it on your Android phone to install.
+          files: SnapCook.apk

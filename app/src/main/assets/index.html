@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Snap &amp; Cook</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@600;800&family=Nunito+Sans:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE: warm, encouraging home kitchen; plain words, big tap targets for messy hands.
+   IDEA: a cook's chopping board and recipe card — photo in, illustrated step cards out.
+   PICTURE: the camera board itself (empty state draws a board of ingredients); each step gets a drawn kitchen scene.
+   COLOUR and TYPE: tomato red dominant, mustard accent, white ground; Rubik 800 titles, Nunito Sans body.
+   LAYOUT: one phone column, tab bar on top, sticky timer dock at bottom; widens to two columns above 900px. */
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#1a1210);--ink:light-dark(#23180f,#f7ede4);--mut:light-dark(#6f6258,#b9aa9e);--red:#d8402b;--redD:light-dark(#b8321f,#ff7a5f);--mus:#f4b63f;--tile:light-dark(#fbf1e4,#2a1f1b);--line:light-dark(#ecdfd0,#3a2d27);--card:light-dark(#ffffff,#221915);--sauce:light-dark(#fff4d6,#33281a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Nunito Sans",system-ui,sans-serif;overflow-x:clip;padding-bottom:90px}
+h1,h2,h3{font-family:Rubik,system-ui,sans-serif;line-height:1.08;text-wrap:balance;margin:0}
+h1{font-size:clamp(32px,7vw,48px);font-weight:800}h2{font-size:24px;font-weight:800}h3{font-size:18px;font-weight:600}
+button,input,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--mus);outline-offset:2px}
+.top{background:var(--red);color:#fff;padding:12px max(4vw,14px) 0;position:sticky;top:0;z-index:5}
+.brand{display:flex;align-items:center;gap:10px;font:800 20px Rubik,sans-serif}
+.tabs{display:flex;gap:4px;margin-top:10px;overflow-x:auto}
+.tabs button{flex:none;border:0;background:none;color:#fff;opacity:.8;padding:10px 14px;min-height:44px;border-radius:12px 12px 0 0;font-weight:800}
+.tabs button[aria-selected=true]{background:var(--bg);color:var(--ink);opacity:1}
+.wrap{max-width:1100px;margin:0 auto;padding:22px max(4vw,14px)}
+.view[hidden]{display:none}
+.lead{color:var(--mut);margin:8px 0 18px;max-width:60ch}
+.board{position:relative;display:grid;place-items:center;width:100%;aspect-ratio:4/3;max-height:58vh;border-radius:22px;background:var(--tile);border:3px dashed var(--line);overflow:hidden;cursor:pointer;color:var(--mut);text-align:center}
+.board img.ph{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.board svg{width:min(78%,420px);height:auto}
+.board .cta{position:absolute;bottom:16px;left:50%;transform:translateX(-50%);background:var(--red);color:#fff;padding:12px 20px;border-radius:999px;font-weight:800;white-space:nowrap;box-shadow:0 6px 18px #0003}
+.has .board{border-style:solid;border-color:var(--red)}
+.opts{display:grid;gap:14px;margin-top:18px;grid-template-columns:auto minmax(0,1fr)}
+@media(max-width:600px){.opts{grid-template-columns:minmax(0,1fr)}}
+label.f{display:block;font-weight:800;font-size:14px;margin-bottom:6px}
+.step{display:flex;align-items:center;border:2px solid var(--line);border-radius:14px;width:max-content}
+.step button{width:44px;height:44px;border:0;background:none;font-size:22px;font-weight:800}
+.step output{min-width:2.4em;text-align:center;font-weight:800}
+input[type=text],textarea{width:100%;min-height:46px;font-size:16px;padding:10px 12px;border:2px solid var(--line);border-radius:14px;background:var(--card)}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:10px 20px;border-radius:999px;border:0;background:var(--red);color:#fff;font-weight:800;text-decoration:none}
+.btn.alt{background:var(--tile);color:var(--ink)}.btn.sm{min-height:40px;padding:6px 14px;font-size:14px}
+.btn[disabled]{opacity:.5;cursor:not-allowed}
+.go{width:100%;margin-top:18px;font-size:18px;min-height:56px}
+.note{font-size:13px;color:var(--mut);margin-top:10px}
+.err{background:light-dark(#fde5e1,#3d1d17);color:var(--redD);padding:12px 14px;border-radius:14px;margin-top:14px;font-weight:700}
+.cooking{display:grid;justify-items:center;gap:10px;padding:30px 0;text-align:center}
+.cooking svg{width:220px}
+.hero{display:grid;gap:20px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:900px){.hero{grid-template-columns:minmax(0,5fr) minmax(0,6fr);align-items:start}}
+.hero img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:20px;background:var(--tile)}
+.meta{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.pill{background:var(--tile);border-radius:999px;padding:6px 12px;font-size:14px;font-weight:700;white-space:nowrap}
+.pill.seen{background:light-dark(#e9f3df,#253020)}
+.acts{display:flex;flex-wrap:wrap;gap:10px;margin-top:14px}
+.sec{margin-top:34px}.sec>h2{margin-bottom:14px}
+.ings{list-style:none;padding:0;margin:0;display:grid;gap:2px;grid-template-columns:repeat(auto-fill,minmax(240px,1fr))}
+.ings label{display:flex;gap:12px;align-items:center;padding:10px 4px;border-bottom:1px solid var(--line);min-height:44px;cursor:pointer}
+.ings input{width:22px;height:22px;accent-color:var(--red);flex:none}
+.ings input:checked+span{text-decoration:line-through;color:var(--mut)}
+.ings b{white-space:nowrap}
+.prog{height:10px;background:var(--tile);border-radius:9px;overflow:hidden;margin-bottom:16px}.prog i{display:block;height:100%;background:var(--mus);width:0;transition:width .3s}
+.steps{display:grid;gap:16px;grid-template-columns:repeat(auto-fill,minmax(min(100%,320px),1fr))}
+.sc{background:var(--card);border:2px solid var(--line);border-radius:20px;overflow:hidden;display:flex;flex-direction:column}
+.sc.done{opacity:.6}.sc.ring{animation:ring .5s 6;border-color:var(--red)}
+@keyframes ring{50%{transform:scale(1.02);box-shadow:0 0 0 6px #d8402b55}}
+.sc .art{background:var(--tile);aspect-ratio:16/10;display:grid;place-items:center;position:relative}
+.sc .art svg{width:82%;height:auto}
+.sc .num{position:absolute;top:10px;left:10px;width:40px;height:40px;border-radius:50%;background:var(--red);color:#fff;display:grid;place-items:center;font:800 18px Rubik,sans-serif}
+.sc .bd{padding:14px 16px 16px;display:flex;flex-direction:column;gap:10px;flex:1}
+.sc p{margin:0}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:auto}
+.tmr{display:inline-flex;align-items:center;gap:8px;border-radius:999px;background:var(--mus);color:#23180f;border:0;min-height:44px;padding:6px 16px;font-weight:800}
+.tmr .t{font-variant-numeric:tabular-nums;white-space:nowrap}
+.tmr.run{background:var(--red);color:#fff}
+.ghost{border:2px solid var(--line);background:none;border-radius:999px;min-height:44px;padding:6px 14px;font-weight:700;text-decoration:none;color:var(--ink);display:inline-flex;align-items:center;gap:6px}
+.ck{margin-inline-start:auto}
+.sauces{display:grid;gap:14px;grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr))}
+.sa{background:var(--sauce);border-radius:20px;padding:16px 18px}
+.sa ul{margin:8px 0;padding-left:20px}.sa p{margin:6px 0 0}.sa .why{color:var(--mut);font-size:14px;margin-top:2px}
+.tip{background:var(--tile);border-radius:16px;padding:14px 16px;margin-top:24px}
+.grid{display:grid;gap:16px;grid-template-columns:repeat(auto-fill,minmax(min(100%,230px),1fr))}
+.rc{background:var(--card);border:2px solid var(--line);border-radius:20px;overflow:hidden;text-align:start;padding:0;display:flex;flex-direction:column}
+.rc img{width:100%;aspect-ratio:4/3;object-fit:cover;background:var(--tile);display:block}
+.rc .bd{padding:12px 14px}.rc small{color:var(--mut)}
+.empty{text-align:center;color:var(--mut);padding:40px 10px}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:14px 0}
+.chip{display:inline-flex;align-items:center;gap:4px;background:var(--tile);border-radius:999px;padding:4px 4px 4px 14px;font-weight:700}
+.chip button{border:0;background:none;width:36px;height:36px;border-radius:50%;font-size:18px;color:var(--mut)}
+.add{display:flex;gap:8px}.add input{flex:1}
+.dock{position:fixed;left:0;right:0;bottom:0;z-index:6;display:flex;gap:8px;overflow-x:auto;padding:10px max(4vw,14px);background:var(--card);border-top:2px solid var(--line)}
+.dock[hidden]{display:none}.dock .tmr{flex:none}
+.stm{animation:rise 2.4s ease-in-out infinite}.stm:nth-child(2n){animation-delay:.8s}
+.flk{transform-origin:center bottom;transform-box:fill-box;animation:flk .6s ease-in-out infinite alternate}
+@keyframes rise{0%{opacity:0;transform:translateY(6px)}40%{opacity:.7}100%{opacity:0;transform:translateY(-10px)}}
+@keyframes flk{to{transform:scaleY(.82)}}
+@media(prefers-reduced-motion:reduce){.stm,.flk,.sc.ring{animation:none}}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="brand"><svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><circle cx="14" cy="14" r="12" fill="#fff"/><circle cx="14" cy="14" r="7" fill="#f4b63f"/><circle cx="14" cy="14" r="3" fill="#d8402b"/></svg>Snap &amp; Cook</div>
+  <nav class="tabs" role="tablist">
+    <button role="tab" data-v="cook" aria-selected="true">Cook</button>
+    <button role="tab" data-v="recipe" aria-selected="false" id="tabRecipe" hidden>Recipe</button>
+    <button role="tab" data-v="saved" aria-selected="false">My recipes</button>
+    <button role="tab" data-v="pantry" aria-selected="false">My cupboard</button>
+  </nav>
+</header>
+
+<main class="wrap">
+  <section class="view" id="v-cook">
+    <h1>What’s on your counter?</h1>
+    <p class="lead">Take a photo of your ingredients. You’ll get an easy recipe with illustrated steps, timers, and sauces made from what’s in your cupboard.</p>
+    <div id="pick">
+      <div class="board" id="board" role="button" tabindex="0" aria-label="Take or choose a photo of ingredients"></div>
+      <input type="file" id="file" accept="image/*" capture="environment" hidden>
+      <div class="opts">
+        <div><label class="f">Servings</label><div class="step"><button id="sMinus" aria-label="Fewer servings">−</button><output id="serv">2</output><button id="sPlus" aria-label="More servings">+</button></div></div>
+        <div><label class="f" for="notes">Anything else? (optional)</label><input type="text" id="notes" placeholder="e.g. no pork, I also have rice, under 30 minutes"></div>
+      </div>
+      <button class="btn go" id="go" disabled>Make my recipe</button>
+      <div id="cookMsg"></div>
+    </div>
+    <div class="cooking" id="busy" hidden></div>
+  </section>
+
+  <section class="view" id="v-recipe" hidden></section>
+
+  <section class="view" id="v-saved" hidden>
+    <h1>My recipes</h1>
+    <p class="lead" id="savedLead">Recipes you save show up here with their photo.</p>
+    <div class="grid" id="savedGrid"></div>
+  </section>
+
+  <section class="view" id="v-pantry" hidden>
+    <h1>My cupboard</h1>
+    <p class="lead">Sauces are built only from these, plus salt, pepper, sugar and water. Add or remove to match your kitchen.</p>
+    <div class="chips" id="chips"></div>
+    <form class="add" id="addForm"><input type="text" id="addIn" placeholder="Add a condiment, e.g. hoisin sauce" aria-label="Add a condiment"><button class="btn">Add</button></form>
+    <p class="note" id="pantryNote"></p>
+    <div class="sec" id="keyBox"><h2>Claude API key</h2>
+    <p class="lead">Snap &amp; Cook uses your own Anthropic API key to make recipes. Get one at console.anthropic.com → API keys. It’s saved only on this phone.</p>
+    <form class="add" id="keyForm"><input type="password" id="keyIn" placeholder="sk-ant-…" autocomplete="off" aria-label="Claude API key"><button class="btn">Save key</button></form>
+    <p class="note" id="keyNote"></p></div>
+  </section>
+</main>
+
+<div class="dock" id="dock" hidden aria-label="Running timers"></div>
+
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const DEFAULT_CUP=['Soy sauce','Dark soy sauce','Oyster sauce','Ketchup','Mayonnaise','Chilli sauce','Sesame oil','Honey','Vinegar','Mustard','Lemon or lime juice','Garlic','Butter','Sriracha'];
+const S={servings:2,photoBlob:null,photoUrl:'',recipe:null,savedId:null,dish:'',saved:[],cup:DEFAULT_CUP.slice(),done:new Set()};
+let db=null,col=null,sample=null;
+
+/* ---------- illustrations ---------- */
+const K={bd:'#c98a52',bdD:'#a5703f',st:'#c9ced6',stD:'#8d95a1',pot:'#3b3f46',potL:'#5b616b',wat:'#7cc4e8',f1:'#f4b63f',f2:'#e8562f',r:'#e8562f',g:'#7bb661',y:'#f4b63f',bw:'#f3efe8',bwD:'#d9d1c4',meat:'#c7703f',wd:'#3b2a20'};
+const steam=(x,y)=>[0,14,28].map(d=>`<path class="stm" d="M${x+d} ${y} q-6 -8 0 -16 q6 -8 0 -16" fill="none" stroke="${K.stD}" stroke-width="3" stroke-linecap="round" opacity=".6"/>`).join('');
+const flame=(x,y,s=1)=>`<g transform="translate(${x} ${y}) scale(${s})"><path class="flk" d="M0 0 q-12 -10 0 -26 q12 16 0 26z" fill="${K.f2}"/><path class="flk" d="M0 0 q-6 -6 0 -14 q6 8 0 14z" fill="${K.f1}"/></g>`;
+const flames=(y)=>flame(62,y,.8)+flame(80,y)+flame(98,y,.8);
+const pot=(lid)=>`<rect x="24" y="54" width="16" height="8" rx="4" fill="${K.potL}"/><rect x="120" y="54" width="16" height="8" rx="4" fill="${K.potL}"/><rect x="38" y="44" width="84" height="46" rx="8" fill="${K.pot}"/><rect x="34" y="38" width="92" height="10" rx="5" fill="${K.potL}"/>`+(lid?`<path d="M36 40 q44 -28 88 0z" fill="${K.potL}"/><rect x="74" y="20" width="12" height="6" rx="3" fill="${K.wd}"/>`:`<ellipse cx="80" cy="43" rx="40" ry="4" fill="${K.wat}"/><circle cx="66" cy="36" r="3" fill="#bfe5f6"/><circle cx="84" cy="32" r="4" fill="#bfe5f6"/><circle cx="96" cy="37" r="2.5" fill="#bfe5f6"/>`);
+const SC={
+chop:`<rect x="16" y="60" width="128" height="32" rx="9" fill="${K.bd}"/><rect x="16" y="84" width="128" height="8" rx="4" fill="${K.bdD}"/>${[34,48,62].map(x=>`<circle cx="${x}" cy="70" r="8" fill="${K.r}"/><circle cx="${x}" cy="70" r="4.5" fill="#f39a80"/>`).join('')}<ellipse cx="104" cy="72" rx="18" ry="9" fill="${K.g}"/><path d="M76 64 L134 34 L140 44 L84 72Z" fill="${K.st}"/><path d="M76 64 L134 34 L136 38 L80 68Z" fill="#fff" opacity=".5"/><path d="M134 34 l18 -9 l5 10 l-18 9z" fill="${K.wd}"/>`,
+wash:`<rect x="62" y="6" width="40" height="9" rx="4" fill="${K.stD}"/><rect x="92" y="10" width="9" height="18" rx="3" fill="${K.stD}"/>${[32,40,48].map(y=>`<circle class="stm" cx="96" cy="${y}" r="2.5" fill="${K.wat}"/>`).join('')}<circle cx="62" cy="58" r="11" fill="${K.g}"/><circle cx="82" cy="56" r="10" fill="${K.r}"/><circle cx="100" cy="59" r="9" fill="${K.y}"/><path d="M28 58 h104 a52 34 0 0 1 -104 0z" fill="${K.st}"/>${[48,64,80,96,112].map(x=>`<circle cx="${x}" cy="70" r="2.5" fill="${K.stD}"/>`).join('')}${[58,74,90,106].map(x=>`<circle cx="${x}" cy="80" r="2.5" fill="${K.stD}"/>`).join('')}`,
+mix:`<path d="M28 50 h104 a52 40 0 0 1 -104 0z" fill="${K.bw}"/><ellipse cx="80" cy="50" rx="52" ry="8" fill="${K.bwD}"/><ellipse cx="80" cy="51" rx="46" ry="5.5" fill="#f4d58a"/><path d="M90 50 q-4 -6 4 -10" stroke="#e2b85c" stroke-width="3" fill="none"/><line x1="118" y1="6" x2="96" y2="36" stroke="${K.wd}" stroke-width="7" stroke-linecap="round"/><path d="M96 36 q-18 4 -10 18 q12 4 14 -14z M96 36 q-6 14 6 18 q10 -6 -6 -18z" fill="none" stroke="${K.stD}" stroke-width="2.5"/>`,
+marinate:`<rect x="22" y="50" width="116" height="38" rx="14" fill="${K.bw}"/><rect x="30" y="56" width="100" height="26" rx="10" fill="#9c3a22"/><rect x="40" y="58" width="30" height="18" rx="7" fill="#e9a67a" transform="rotate(-8 55 67)"/><rect x="78" y="60" width="32" height="17" rx="7" fill="#e9a67a" transform="rotate(6 94 68)"/><path d="M60 30 q-6 -10 0 -18 q6 8 0 18z M100 34 q-5 -8 0 -14 q5 6 0 14z" fill="#9c3a22"/><path d="M112 54 q10 -14 20 -6 q-10 10 -20 6z" fill="${K.g}"/>`,
+boil:pot(false)+steam(60,30)+flames(104),
+simmer:pot(true)+`<g transform="translate(0 -8)">${steam(66,22)}</g>`+flame(80,104,.7),
+fry:`<rect x="118" y="62" width="40" height="9" rx="4.5" fill="${K.wd}" transform="rotate(-6 118 66)"/><ellipse cx="72" cy="68" rx="54" ry="17" fill="${K.pot}"/><ellipse cx="72" cy="65" rx="46" ry="12" fill="#25282d"/><circle cx="56" cy="64" r="7" fill="${K.r}"/><rect x="66" y="58" width="16" height="9" rx="4" fill="${K.meat}"/><circle cx="90" cy="66" r="6" fill="${K.g}"/><circle cx="76" cy="70" r="5" fill="${K.y}"/>${[48,72,96].map(x=>`<path class="stm" d="M${x} 46 l4 -8 l-4 -6 l4 -8" stroke="${K.f1}" stroke-width="2.5" fill="none" stroke-linecap="round"/>`).join('')}`+flames(104),
+grill:`${[56,66,76].map(y=>`<line x1="20" y1="${y}" x2="140" y2="${y}" stroke="${K.stD}" stroke-width="4" stroke-linecap="round"/>`).join('')}<rect x="34" y="50" width="42" height="22" rx="10" fill="${K.meat}"/><rect x="86" y="52" width="40" height="20" rx="10" fill="${K.g}"/>${[44,56,68].map(x=>`<line x1="${x}" y1="52" x2="${x-6}" y2="70" stroke="#6b3216" stroke-width="3"/>`).join('')}${[100,112].map(x=>`<line x1="${x}" y1="54" x2="${x-6}" y2="70" stroke="#3f6b2c" stroke-width="3"/>`).join('')}`+flame(40,100,.9)+flames(102)+flame(120,100,.9),
+bake:`<rect x="26" y="12" width="108" height="90" rx="10" fill="${K.pot}"/><circle cx="48" cy="25" r="5" fill="${K.st}"/><circle cx="66" cy="25" r="5" fill="${K.st}"/><rect x="96" y="21" width="28" height="8" rx="4" fill="${K.f2}"/><rect x="38" y="38" width="84" height="54" rx="8" fill="#f6c35b"/><rect x="46" y="76" width="68" height="6" rx="3" fill="${K.stD}"/><path d="M52 76 q28 -32 56 0z" fill="#c97b3c"/><path d="M60 70 q20 -18 40 0" stroke="#e3a160" stroke-width="3" fill="none"/>`,
+steam:pot(false).replace(/<ellipse[^]*$/,'')+`<rect x="40" y="26" width="80" height="16" rx="5" fill="#d9a86c"/><rect x="40" y="10" width="80" height="16" rx="5" fill="#c99556"/>${[52,68,84,100].map(x=>`<line x1="${x}" y1="12" x2="${x}" y2="40" stroke="#a97a43" stroke-width="2"/>`).join('')}${steam(58,8)}`+flames(104),
+blend:`<rect x="54" y="78" width="52" height="24" rx="7" fill="${K.pot}"/><circle cx="80" cy="90" r="5" fill="${K.f1}"/><path d="M52 18 h56 l-8 60 h-40z" fill="#cfe9f5" opacity=".85"/><path d="M57 46 h46 l-4 32 h-38z" fill="${K.r}"/><path d="M60 52 q20 8 40 0" stroke="#f39a80" stroke-width="3" fill="none"/><rect x="50" y="12" width="60" height="9" rx="4" fill="${K.pot}"/>`,
+season:`<ellipse cx="80" cy="88" rx="54" ry="14" fill="${K.bw}"/><ellipse cx="80" cy="84" rx="38" ry="9" fill="${K.meat}"/><g transform="translate(92 6) rotate(35)"><rect x="0" y="0" width="28" height="44" rx="7" fill="${K.bw}" stroke="${K.bwD}" stroke-width="2"/><rect x="-2" y="-8" width="32" height="12" rx="5" fill="${K.st}"/></g>${[[78,44],[72,56],[84,60],[68,68],[90,70],[78,64]].map(([x,y])=>`<circle class="stm" cx="${x}" cy="${y}" r="2" fill="${K.wd}"/>`).join('')}`,
+rest:`<rect x="16" y="64" width="110" height="28" rx="9" fill="${K.bd}"/><ellipse cx="66" cy="64" rx="38" ry="14" fill="${K.meat}"/><path d="M40 60 q26 -12 52 0" stroke="#e3a160" stroke-width="3" fill="none"/><circle cx="126" cy="34" r="20" fill="${K.bw}" stroke="${K.pot}" stroke-width="4"/><line x1="126" y1="34" x2="126" y2="22" stroke="${K.pot}" stroke-width="3" stroke-linecap="round"/><line x1="126" y1="34" x2="134" y2="38" stroke="${K.r}" stroke-width="3" stroke-linecap="round"/>`,
+plate:`<ellipse cx="78" cy="70" rx="62" ry="24" fill="${K.bwD}"/><ellipse cx="78" cy="66" rx="60" ry="22" fill="${K.bw}"/><ellipse cx="78" cy="66" rx="42" ry="14" fill="none" stroke="${K.bwD}" stroke-width="2"/><path d="M50 66 q28 -34 56 0z" fill="#e9a67a"/><circle cx="62" cy="62" r="6" fill="${K.g}"/><circle cx="94" cy="62" r="5" fill="${K.r}"/><circle cx="80" cy="52" r="4" fill="${K.g}"/><rect x="146" y="36" width="5" height="54" rx="2.5" fill="${K.stD}"/><rect x="143" y="28" width="11" height="16" rx="3" fill="${K.stD}"/>`};
+const art=a=>`<svg viewBox="0 0 160 110" aria-hidden="true">${SC[a]||SC.mix}</svg>`;
+const boardArt=`<svg viewBox="0 0 220 150" aria-hidden="true"><rect x="10" y="70" width="200" height="56" rx="14" fill="${K.bd}"/><rect x="10" y="114" width="200" height="12" rx="6" fill="${K.bdD}"/><circle cx="56" cy="74" r="22" fill="${K.r}"/><path d="M50 54 q6 -8 12 0" stroke="${K.g}" stroke-width="4" fill="none" stroke-linecap="round"/><ellipse cx="102" cy="86" rx="14" ry="18" fill="#fbf3e6" stroke="${K.bwD}" stroke-width="2"/><path d="M128 92 l52 -18 q8 2 4 10 l-52 18z" fill="#f08a2c"/><path d="M178 72 l10 -10 M182 76 l12 -4" stroke="${K.g}" stroke-width="4" stroke-linecap="round"/><circle cx="150" cy="60" r="12" fill="${K.g}"/><circle cx="160" cy="52" r="9" fill="#8fc876"/><path d="M20 30 v-14 h14 M186 16 h14 v14 M20 136 v8 M200 136 v8" stroke="currentColor" stroke-width="4" fill="none" stroke-linecap="round" opacity=".5"/></svg>`;
+
+/* ---------- views ---------- */
+function show(v){document.querySelectorAll('.view').forEach(s=>s.hidden=s.id!=='v-'+v);document.querySelectorAll('.tabs button').forEach(b=>b.setAttribute('aria-selected',b.dataset.v===v));window.scrollTo({top:0})}
+document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>show(b.dataset.v));
+
+function drawBoard(){
+  const b=$('#board');
+  b.innerHTML=S.photoUrl?`<img class="ph" src="${S.photoUrl}" alt="Your ingredients"><span class="cta">Retake photo</span>`:`${boardArt}<span class="cta">Take a photo</span>`;
+  $('#pick').classList.toggle('has',!!S.photoUrl);$('#go').disabled=!S.photoUrl;
+}
+$('#board').onclick=()=>$('#file').click();
+$('#board').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();$('#file').click()}};
+$('#file').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{const big=await shrink(f,1100,.82);S.photoBlob=big.blob;S.photoUrl=(await shrink(f,640,.72)).url;$('#cookMsg').innerHTML=''}catch{$('#cookMsg').innerHTML='<div class="err">That photo couldn’t be opened. Try a JPG or PNG.</div>'}drawBoard();e.target.value=''};
+$('#sMinus').onclick=()=>{S.servings=Math.max(1,S.servings-1);$('#serv').textContent=S.servings};
+$('#sPlus').onclick=()=>{S.servings=Math.min(12,S.servings+1);$('#serv').textContent=S.servings};
+
+function shrink(file,max,q){return new Promise((res,rej)=>{const u=URL.createObjectURL(file),im=new Image();im.onload=()=>{const k=Math.min(1,max/Math.max(im.width,im.height)),c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);URL.revokeObjectURL(u);const url=c.toDataURL('image/jpeg',q);c.toBlob(blob=>res({blob,url}),'image/jpeg',q)};im.onerror=()=>{URL.revokeObjectURL(u);rej()};im.src=u})}
+
+/* ---------- ask Claude ---------- */
+const ACTIONS=Object.keys(SC);
+function prompt(){return `You are a friendly home-cooking coach. Look at the photo of ingredients. Identify the food items you can see, then create ONE realistic, easy home recipe that mainly uses them. Assume the cook has salt, pepper, cooking oil, sugar and water.
+Servings: ${S.servings}.
+Cook's notes: ${$('#notes').value.trim()||'none'}.
+The cook's cupboard condiments: ${S.cup.join(', ')}.
+Suggest 3 easy sauces or dips that go with the dish, made ONLY from those cupboard condiments plus salt, pepper, sugar and water.
+Reply with ONLY a JSON object, no other text, in exactly this shape:
+{"title":"dish name","summary":"one appetising sentence","seen":["ingredient you spotted"],"servings":${S.servings},"prepMinutes":10,"cookMinutes":20,"difficulty":"Easy",
+"ingredients":[{"qty":"2 tbsp","item":"soy sauce"}],
+"steps":[{"title":"short imperative title","text":"1-3 plain sentences with sizes, heat level and how to tell it's done","action":"one of ${ACTIONS.join('|')}","minutes":0,"video":"short YouTube search phrase for the technique in this step"}],
+"sauces":[{"name":"","pairs":"why it suits the dish","ingredients":["1 tbsp soy sauce"],"method":"1-2 sentences"}],
+"tip":"one helpful tip"}
+Use 5-9 steps. "minutes" is how long to set a timer when the step involves waiting, cooking, resting or marinating; otherwise 0. If no food is visible, reply {"error":"short friendly explanation"}.`}
+
+const MSGS=['Looking at your ingredients…','Thinking up something tasty…','Writing the steps…','Raiding your cupboard for sauces…','Plating up…'];
+$('#go').onclick=async()=>{
+  if(!sample){$('#cookMsg').innerHTML='<div class="err">Recipe making isn’t available in this view. Open the page on claude.ai while signed in.</div>';return}
+  $('#pick').hidden=true;const bz=$('#busy');bz.hidden=false;let i=0;
+  bz.innerHTML=`${art('simmer')}<h2 id="bzT">${MSGS[0]}</h2><p class="note">This usually takes 20–40 seconds.</p>`;
+  const iv=setInterval(()=>{i=Math.min(i+1,MSGS.length-1);const t=$('#bzT');if(t)t.textContent=MSGS[i]},6000);
+  try{
+    const lim=sample.limits?await sample.limits().catch(()=>null):null;
+    const opts={modelTier:'default'};if(!lim||lim.images)opts.images=[S.photoBlob];
+    const out=await sample(prompt(),opts);
+    const t=out.text||'',a=t.indexOf('{'),z=t.lastIndexOf('}');
+    const r=JSON.parse(t.slice(a,z+1));
+    if(r.error)throw{friendly:r.error};
+    if(!Array.isArray(r.steps)||!r.steps.length)throw{};
+    S.recipe=clean(r);S.savedId=null;S.dish='';S.done=new Set();S.recipePhoto=S.photoUrl;
+    renderRecipe();show('recipe');
+  }catch(e){
+    $('#cookMsg').innerHTML=`<div class="err">${esc(e?.friendly||(e?.code==='rate_limited'?'Lots of cooking going on — wait a minute and try again.':e?.code==='not_granted'?'Recipe making needs permission to ask Claude. Tap Make my recipe again and allow it.':'Something went wrong making the recipe. Please try again.'))}</div>`;
+  }finally{clearInterval(iv);bz.hidden=true;$('#pick').hidden=false}
+};
+function clean(r){
+  const s=x=>typeof x==='string'?x:String(x??'');
+  return{title:s(r.title)||'Your recipe',summary:s(r.summary),seen:(r.seen||[]).map(s).slice(0,20),servings:+r.servings||S.servings,prep:+r.prepMinutes||0,cook:+r.cookMinutes||0,diff:s(r.difficulty)||'Easy',
+  ingredients:(r.ingredients||[]).map(x=>({qty:s(x.qty),item:s(x.item)})),
+  steps:r.steps.map(x=>({title:s(x.title),text:s(x.text),action:ACTIONS.includes(x.action)?x.action:'mix',minutes:Math.max(0,Math.min(480,Math.round(+x.minutes||0))),video:s(x.video)})),
+  sauces:(r.sauces||[]).map(x=>({name:s(x.name),pairs:s(x.pairs),ingredients:(x.ingredients||[]).map(s),method:s(x.method)})),tip:s(r.tip)}
+}
+
+/* ---------- recipe view ---------- */
+const fmt=s=>{s=Math.max(0,Math.ceil(s));const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return(h?h+':'+String(m).padStart(2,'0'):m)+':'+String(x).padStart(2,'0')};
+const imgOk=u=>typeof u==='string'&&u.startsWith('data:image/');
+function renderRecipe(){
+  const r=S.recipe,v=$('#v-recipe');$('#tabRecipe').hidden=false;
+  const pic=imgOk(S.dish)?S.dish:imgOk(S.recipePhoto)?S.recipePhoto:'';
+  v.innerHTML=`<div class="hero">${pic?`<img src="${pic}" alt="${esc(r.title)}">`:`<div class="sc"><div class="art">${art('plate')}</div></div>`}
+  <div><h1>${esc(r.title)}</h1><p class="lead">${esc(r.summary)}</p>
+  <div class="meta"><span class="pill">${esc(r.diff)}</span><span class="pill">Serves ${r.servings}</span>${r.prep?`<span class="pill">Prep ${r.prep} min</span>`:''}${r.cook?`<span class="pill">Cook ${r.cook} min</span>`:''}</div>
+  ${r.seen.length?`<div class="note">Spotted in your photo</div><div class="meta">${r.seen.map(x=>`<span class="pill seen">${esc(x)}</span>`).join('')}</div>`:''}
+  <div class="acts"><button class="btn" id="saveBtn">${S.savedId?'Saved ✓':'Save recipe'}</button><button class="btn alt" id="dishBtn">${S.dish?'Change dish photo':'Add photo of my dish'}</button><button class="btn alt" id="newBtn">New recipe</button></div>
+  <input type="file" id="dishFile" accept="image/*" capture="environment" hidden><div id="saveMsg"></div></div></div>
+  <div class="sec"><h2>Ingredients</h2><ul class="ings">${r.ingredients.map((x,i)=>`<li><label><input type="checkbox" id="ing${i}"><span><b>${esc(x.qty)}</b> ${esc(x.item)}</span></label></li>`).join('')}</ul></div>
+  <div class="sec"><h2>Step by step</h2><div class="prog"><i id="progBar"></i></div><div class="steps">${r.steps.map((x,i)=>`
+   <article class="sc${S.done.has(i)?' done':''}" id="st${i}"><div class="art"><span class="num">${i+1}</span>${art(x.action)}</div><div class="bd">
+    <h3>${esc(x.title)}</h3><p>${esc(x.text)}</p>
+    <div class="row">${x.minutes?`<button class="tmr" data-k="s${i}" data-sec="${x.minutes*60}" data-l="${esc('Step '+(i+1))}"><span>⏱</span><span class="t">${fmt(x.minutes*60)}</span></button>`:''}
+    ${x.video?`<a class="ghost" href="https://www.youtube.com/results?search_query=${encodeURIComponent(x.video)}" target="_blank" rel="noopener">▶ Watch how</a>`:''}
+    <button class="ghost ck" data-done="${i}">${S.done.has(i)?'✓ Done':'Mark done'}</button></div></div></article>`).join('')}</div></div>
+  ${r.sauces.length?`<div class="sec"><h2>Quick sauces from your cupboard</h2><div class="sauces">${r.sauces.map(x=>`<div class="sa"><h3>${esc(x.name)}</h3><div class="why">${esc(x.pairs)}</div><ul>${x.ingredients.map(y=>`<li>${esc(y)}</li>`).join('')}</ul><p>${esc(x.method)}</p></div>`).join('')}</div></div>`:''}
+  ${r.tip?`<div class="tip"><b>Tip:</b> ${esc(r.tip)}</div>`:''}`;
+  prog();
+  $('#saveBtn').onclick=saveRecipe;
+  $('#newBtn').onclick=()=>{S.photoUrl='';S.photoBlob=null;drawBoard();show('cook')};
+  $('#dishBtn').onclick=()=>$('#dishFile').click();
+  $('#dishFile').onchange=async e=>{const f=e.target.files[0];if(!f)return;try{S.dish=(await shrink(f,640,.72)).url;renderRecipe();if(S.savedId)await saveRecipe()}catch{}};
+  v.querySelectorAll('[data-done]').forEach(b=>b.onclick=()=>{const i=+b.dataset.done;S.done.has(i)?S.done.delete(i):S.done.add(i);$('#st'+i).classList.toggle('done');b.textContent=S.done.has(i)?'✓ Done':'Mark done';prog()});
+  syncTimers();
+}
+function prog(){const n=S.recipe.steps.length;const b=$('#progBar');if(b)b.style.width=(S.done.size/n*100)+'%'}
+
+/* ---------- timers ---------- */
+const T={};let ac=null,tick=null;
+document.addEventListener('click',e=>{const b=e.target.closest('.tmr');if(!b)return;const k=b.dataset.k;
+  if(!ac){try{ac=new(window.AudioContext||window.webkitAudioContext)()}catch{}}
+  const t=T[k]||(T[k]={left:+b.dataset.sec,total:+b.dataset.sec,end:0,run:false,label:b.dataset.l});
+  if(t.left<=0){t.left=t.total;t.run=false}
+  else if(t.run){t.left=(t.end-Date.now())/1000;t.run=false}else{t.end=Date.now()+t.left*1000;t.run=true}
+  if(!tick)tick=setInterval(step,250);syncTimers()});
+function step(){let any=false;for(const k in T){const t=T[k];if(!t.run)continue;any=true;t.left=(t.end-Date.now())/1000;if(t.left<=0){t.left=0;t.run=false;ding(k)}}syncTimers();if(!any){clearInterval(tick);tick=null}}
+function syncTimers(){
+  document.querySelectorAll('.tmr[data-k]').forEach(b=>{const t=T[b.dataset.k];if(!t)return;b.classList.toggle('run',t.run);b.querySelector('.t').textContent=t.left<=0?'Done! Reset':fmt(t.left)+(t.run?'':' ▶')});
+  const live=Object.entries(T).filter(([,t])=>t.run||(t.left>0&&t.left<t.total));const d=$('#dock');d.hidden=!live.length;
+  d.innerHTML=live.map(([k,t])=>`<button class="tmr${t.run?' run':''}" data-k="${k}" data-sec="${t.total}"><span>${esc(t.label)}</span><span class="t">${fmt(t.left)}${t.run?'':' ▶'}</span></button>`).join('');
+}
+function ding(k){
+  if(ac){try{ac.resume?.();[0,.35,.7,1.4,1.75,2.1].forEach(s=>{const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=880;o.connect(g);g.connect(ac.destination);g.gain.setValueAtTime(.25,ac.currentTime+s);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+s+.3);o.start(ac.currentTime+s);o.stop(ac.currentTime+s+.3)})}catch{}}
+  try{navigator.vibrate?.([300,150,300])}catch{}
+  const c=$('#st'+k.slice(1));if(c){c.classList.remove('ring');void c.offsetWidth;c.classList.add('ring')}
+}
+
+/* ---------- saving ---------- */
+const LS='snapcook.v1';
+const AB=window.Android;
+function lsGet(){try{return JSON.parse(AB?AB.load('snapcook.json'):localStorage.getItem(LS))||{}}catch{return{}}}
+function lsSet(o){const t=JSON.stringify(o);if(AB){if(!AB.store('snapcook.json',t))throw{code:'quota_exceeded'}}else localStorage.setItem(LS,t)}
+async function saveRecipe(){
+  const id=S.savedId||'r'+Date.now();const old=S.saved.find(x=>x.id===id);
+  const body={kind:'recipe',created:old?.created||Date.now(),recipe:S.recipe,photo:imgOk(S.recipePhoto)?S.recipePhoto:'',dish:imgOk(S.dish)?S.dish:''};
+  const btn=$('#saveBtn');if(btn){btn.disabled=true;btn.textContent='Saving…'}
+  try{
+    if(col)await col.doc(id).set(body);
+    else{const o=lsGet();o.recipes=(o.recipes||[]).filter(x=>x.id!==id);o.recipes.unshift({id,...body});lsSet(o);S.saved=o.recipes;renderSaved()}
+    S.savedId=id;if(btn)btn.textContent='Saved ✓';
+  }catch(e){$('#saveMsg').innerHTML=`<div class="err">${e?.code==='quota_exceeded'?'Your recipe book is full — delete an old recipe and try again.':'Couldn’t save just now. Try again.'}</div>`;if(btn)btn.textContent='Save recipe'}
+  finally{if(btn)btn.disabled=false}
+}
+function renderSaved(){
+  const g=$('#savedGrid');
+  if(!S.saved.length){g.innerHTML=`<div class="empty">${art('plate')}<p>No saved recipes yet. Make one and tap <b>Save recipe</b>.</p></div>`;return}
+  g.innerHTML=S.saved.map(x=>{const p=imgOk(x.dish)?x.dish:imgOk(x.photo)?x.photo:'';const r=x.recipe||{};return`<div class="rc">${p?`<img src="${p}" alt="">`:`<div class="art" style="background:var(--tile)">${art('plate')}</div>`}<div class="bd"><h3>${esc(r.title)}</h3><small>${new Date(x.created).toLocaleDateString()} · ${(r.steps||[]).length} steps</small><div class="row" style="margin-top:10px"><button class="btn sm" data-open="${esc(x.id)}">Open</button><button class="ghost" data-del="${esc(x.id)}">Delete</button></div></div></div>`}).join('');
+}
+$('#savedGrid').onclick=async e=>{
+  const o=e.target.closest('[data-open]'),d=e.target.closest('[data-del]');
+  if(o){const x=S.saved.find(y=>y.id===o.dataset.open);if(!x)return;S.recipe=clean(x.recipe);S.savedId=x.id;S.recipePhoto=x.photo;S.dish=x.dish||'';S.done=new Set();renderRecipe();show('recipe')}
+  if(d){if(d.dataset.sure!=='1'){d.dataset.sure='1';d.textContent='Tap to confirm';setTimeout(()=>{d.dataset.sure='';d.textContent='Delete'},3000);return}
+    const id=d.dataset.del;try{if(col)await col.doc(id).delete();else{const s=lsGet();s.recipes=(s.recipes||[]).filter(r=>r.id!==id);lsSet(s);S.saved=s.recipes;renderSaved()}if(S.savedId===id)S.savedId=null}catch{}}
+};
+
+/* ---------- cupboard ---------- */
+function renderCup(){$('#chips').innerHTML=S.cup.map((c,i)=>`<span class="chip">${esc(c)}<button data-rm="${i}" aria-label="Remove ${esc(c)}">×</button></span>`).join('')||'<p class="note">Your cupboard is empty — add a few condiments.</p>'}
+async function saveCup(){renderCup();try{if(col)await col.doc('cupboard').set({kind:'cupboard',items:S.cup});else{const o=lsGet();o.cup=S.cup;lsSet(o)}}catch{}}
+$('#chips').onclick=e=>{const b=e.target.closest('[data-rm]');if(b){S.cup.splice(+b.dataset.rm,1);saveCup()}};
+$('#addForm').onsubmit=e=>{e.preventDefault();const v=$('#addIn').value.trim();if(v&&!S.cup.some(c=>c.toLowerCase()===v.toLowerCase())){S.cup.push(v.slice(0,40));saveCup()}$('#addIn').value=''};
+
+/* ---------- start (Android app) ---------- */
+const MODEL='claude-sonnet-5-5';
+const getKey=()=>{try{return (AB?AB.load('key.txt'):localStorage.getItem('snapcook.key'))||''}catch{return''}};
+function setKey(k){try{AB?AB.store('key.txt',k):localStorage.setItem('snapcook.key',k)}catch{}}
+function keyState(){const k=getKey();$('#keyNote').textContent=k?'Key saved (ends …'+k.slice(-4)+').':'No key saved yet.';$('#keyIn').value='';
+  $('#cookMsg').innerHTML=k?'':'<p class="note">First, add your Claude API key in <b>My cupboard</b>.</p>'}
+$('#keyForm').onsubmit=e=>{e.preventDefault();const v=$('#keyIn').value.trim();if(v){setKey(v);keyState()}};
+const pend={};window.__claudeDone=(id,st,txt)=>{const p=pend[id];if(p){delete pend[id];p([st,txt])}};
+const b64=b=>new Promise((r,x)=>{const f=new FileReader();f.onload=()=>r(String(f.result).split(',')[1]);f.onerror=x;f.readAsDataURL(b)});
+sample=async(text,opts={})=>{
+  const key=getKey();if(!key)throw{friendly:'Add your Claude API key in My cupboard first.'};
+  if(!AB)throw{friendly:'This page needs to run inside the Snap & Cook app.'};
+  const content=[];for(const b of opts.images||[])content.push({type:'image',source:{type:'base64',media_type:'image/jpeg',data:await b64(b)}});
+  content.push({type:'text',text});
+  const id='q'+Date.now();
+  const [st,txt]=await new Promise(res=>{pend[id]=res;AB.ask(id,key,JSON.stringify({model:MODEL,max_tokens:4096,messages:[{role:'user',content}]}))});
+  let j={};try{j=JSON.parse(txt)}catch{}
+  if(st!==200){const m=j?.error?.message||'';throw{friendly:st===401?'Your API key wasn’t accepted. Check it in My cupboard.':st===429?'Too many requests — wait a minute and try again.':/credit/i.test(m)?'Your Anthropic account is out of credit. Top up at console.anthropic.com.':'Couldn’t make a recipe: '+(m||'check your internet connection.')}}
+  return{text:(j.content||[]).filter(c=>c.type==='text').map(c=>c.text).join('')};
+};
+{const o=lsGet();if(Array.isArray(o.recipes))S.saved=o.recipes;if(Array.isArray(o.cup))S.cup=o.cup;}
+$('#pantryNote').textContent='Saved on this phone.';$('#savedLead').textContent='Recipes you save are kept on this phone with their photo.';
+drawBoard();renderCup();renderSaved();keyState();
+}
+</script>
+</body>
+</html>
